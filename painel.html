@@ -2809,7 +2809,7 @@ async function carregarAnalytics(){
     $('#anPico').textContent = d.pico;
     desenharVolume(d.serie);
     desenharInteresses(d.interesses);
-    if(!cal.dados) carregarCalendario();
+    if(!mapaCal.dados) carregarMapaDatas();
   }catch(e){
     $('#graficoVolume').innerHTML = '<div class="semdados">Sem conexão</div>';
   }
@@ -2877,35 +2877,35 @@ function desenharInteresses(itens){
 /* ---------- mapa de calor: datas procuradas × fechadas ---------- */
 const MESES_CAL = ['janeiro','fevereiro','março','abril','maio','junho','julho',
                    'agosto','setembro','outubro','novembro','dezembro'];
-const cal = {ano: new Date().getFullYear(), modo: 'procuradas', mes: null, dados: null};
+const mapaCal = {ano: new Date().getFullYear(), modo: 'procuradas', mes: null, dados: null};
 
 $$('.calModo button').forEach(b => b.onclick = () => {
-  cal.modo = b.dataset.modo;
+  mapaCal.modo = b.dataset.modo;
   $$('.calModo button').forEach(x => x.classList.toggle('ativo', x === b));
-  desenharCalendario();
+  desenharMapaDatas();
 });
-$('#calAnoAnt').onclick = () => { cal.ano--; cal.mes = null; carregarCalendario(); };
-$('#calAnoProx').onclick = () => { cal.ano++; cal.mes = null; carregarCalendario(); };
+$('#calAnoAnt').onclick = () => { mapaCal.ano--; mapaCal.mes = null; carregarMapaDatas(); };
+$('#calAnoProx').onclick = () => { mapaCal.ano++; mapaCal.mes = null; carregarMapaDatas(); };
 
-async function carregarCalendario(){
-  $('#calAno').textContent = cal.ano;
+async function carregarMapaDatas(){
+  $('#calAno').textContent = mapaCal.ano;
   try{
-    const r = await fetch('/api/analytics/datas?ano=' + cal.ano);
+    const r = await fetch('/api/analytics/datas?ano=' + mapaCal.ano);
     if(r.status === 401) return location.reload();
-    cal.dados = await r.json();
-  }catch(e){ cal.dados = null; $('#calDetalhe').textContent = 'Sem conexão'; return; }
-  desenharCalendario();
+    mapaCal.dados = await r.json();
+  }catch(e){ mapaCal.dados = null; $('#calDetalhe').textContent = 'Sem conexão'; return; }
+  desenharMapaDatas();
 }
 
 /* 0 = nada; 1..5 = quinto do máximo (escala do ano todo) */
-function nivel(n, max){ return n <= 0 ? 0 : Math.min(5, Math.max(1, Math.ceil(n / max * 5))); }
+function nivelCalor(n, max){ return n <= 0 ? 0 : Math.min(5, Math.max(1, Math.ceil(n / max * 5))); }
 
-function desenharCalendario(){
-  const d = cal.dados; if(!d) return;
-  const porDia = d[cal.modo] || {};
-  const anos = d.anos || [cal.ano];
-  $('#calAnoAnt').disabled = cal.ano <= Math.min(...anos);
-  $('#calAnoProx').disabled = cal.ano >= Math.max(...anos, new Date().getFullYear() + 2);
+function desenharMapaDatas(){
+  const d = mapaCal.dados; if(!d) return;
+  const porDia = d[mapaCal.modo] || {};
+  const anos = d.anos || [mapaCal.ano];
+  $('#calAnoAnt').disabled = mapaCal.ano <= Math.min(...anos);
+  $('#calAnoProx').disabled = mapaCal.ano >= Math.max(...anos, new Date().getFullYear() + 2);
   const soma = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   $('#calTotP').textContent = soma(d.procuradas);
   $('#calTotF').textContent = soma(d.fechadas);
@@ -2913,38 +2913,38 @@ function desenharCalendario(){
   const porMes = Array(12).fill(0);
   for(const [iso, n] of Object.entries(porDia)) porMes[Number(iso.slice(5, 7)) - 1] += n;
   const maxMes = Math.max(1, ...porMes);
-  if(cal.mes === null){
+  if(mapaCal.mes === null){
     const hoje = new Date();
-    cal.mes = (cal.ano === hoje.getFullYear()) ? hoje.getMonth()
+    mapaCal.mes = (mapaCal.ano === hoje.getFullYear()) ? hoje.getMonth()
             : (Math.max(...porMes) > 0 ? porMes.indexOf(Math.max(...porMes)) : 0);
   }
-  const rotulo = cal.modo === 'procuradas' ? ['procura', 'procuras'] : ['fechado', 'fechados'];
+  const rotulo = mapaCal.modo === 'procuradas' ? ['procura', 'procuras'] : ['fechado', 'fechados'];
   const plural = n => `${n} ${n === 1 ? rotulo[0] : rotulo[1]}`;
 
   $('#calMeses').innerHTML = porMes.map((n, m) => `
-    <button class="q${nivel(n, maxMes)} ${m === cal.mes ? 'sel' : ''}" data-m="${m}"
-      title="${MESES_CAL[m]}/${cal.ano}: ${plural(n)}">
+    <button class="q${nivelCalor(n, maxMes)} ${m === mapaCal.mes ? 'sel' : ''}" data-m="${m}"
+      title="${MESES_CAL[m]}/${mapaCal.ano}: ${plural(n)}">
       <span class="m">${MESES_CAL[m].slice(0, 3)}</span><span class="n">${n || '·'}</span></button>`).join('');
-  $$('#calMeses button').forEach(b => b.onclick = () => { cal.mes = Number(b.dataset.m); desenharCalendario(); });
+  $$('#calMeses button').forEach(b => b.onclick = () => { mapaCal.mes = Number(b.dataset.m); desenharMapaDatas(); });
 
   // Dias do mês escolhido — mesma escala para todos os meses do ano
   const maxDia = Math.max(1, ...Object.values(porDia));
-  const primeiro = new Date(cal.ano, cal.mes, 1);
-  const nDias = new Date(cal.ano, cal.mes + 1, 0).getDate();
+  const primeiro = new Date(mapaCal.ano, mapaCal.mes, 1);
+  const nDias = new Date(mapaCal.ano, mapaCal.mes + 1, 0).getDate();
   const hojeIso = new Date().toLocaleDateString('sv-SE');
   let html = ['dom','seg','ter','qua','qui','sex','sáb'].map(s => `<div class="sem">${s}</div>`).join('');
   html += '<div></div>'.repeat(primeiro.getDay());
   for(let dia = 1; dia <= nDias; dia++){
-    const iso = `${cal.ano}-${String(cal.mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    const iso = `${mapaCal.ano}-${String(mapaCal.mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
     const n = porDia[iso] || 0;
     const dow = (primeiro.getDay() + dia - 1) % 7;
-    html += `<div class="d q${nivel(n, maxDia)} ${dow === 0 || dow === 6 ? 'fds' : ''} ${iso === hojeIso ? 'hoje' : ''}"
-      data-iso="${iso}" data-n="${n}" title="${String(dia).padStart(2,'0')}/${String(cal.mes+1).padStart(2,'0')}: ${plural(n)}">
+    html += `<div class="d q${nivelCalor(n, maxDia)} ${dow === 0 || dow === 6 ? 'fds' : ''} ${iso === hojeIso ? 'hoje' : ''}"
+      data-iso="${iso}" data-n="${n}" title="${String(dia).padStart(2,'0')}/${String(mapaCal.mes+1).padStart(2,'0')}: ${plural(n)}">
       ${n ? `<b>${dia}</b><span>${n}</span>` : dia}</div>`;
   }
   $('#calDias').innerHTML = html;
-  $('#calMesNome').textContent = `${MESES_CAL[cal.mes]} de ${cal.ano}`;
-  $('#calMesTot').textContent = plural(porMes[cal.mes]);
+  $('#calMesNome').textContent = `${MESES_CAL[mapaCal.mes]} de ${mapaCal.ano}`;
+  $('#calMesTot').textContent = plural(porMes[mapaCal.mes]);
   $('#calDetalhe').textContent = 'Toque num dia para ver o número.';
   $$('#calDias .d').forEach(el => el.onclick = () => {
     const [a, m, dd] = el.dataset.iso.split('-');
